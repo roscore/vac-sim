@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<title>vac-sim · 로봇청소기 시뮬레이터</title>
+<link rel="icon" href="data:,">
+<link data-trunk rel="rust">
+<link data-trunk rel="css" href="style.css">
+<link data-trunk rel="copy-file" href="bootstrap.js">
+<script type="module" src="/vac-sim/bootstrap.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="brand" viewBox="0 0 36 36"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M18 1a17 17 0 1 0 17 17A17 17 0 0 0 18 1m0 4a13 13 0 1 0 13 13A13 13 0 0 0 18 5"/><path stroke-width="3" d="m10 15 6 10 7-12"/><circle fill="currentColor" cx="26" cy="10" r="2"/></symbol>
+<symbol id="safe" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6Q4 18 12 22q8-4 8.5-11V5Z M8 12l3 3 5-6"/></symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v4M3 19h16l3-8H6z"/></symbol>
+<symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+<symbol id="plan" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM13 3v8m0 5v5M5 11h3m5 0h8"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
+<symbol id="fit" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="m14 3 7 7-3 1-4 5v4L4 10h4l5-4zM9 15l-6 6"/></symbol>
+<symbol id="robot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9" r="2.5"/><path d="M7 16q5 4 10 0"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="zig" viewBox="0 0 24 24"><path d="M3 5h15q5 0 0 7H6q-5 0 0 7h15"/></symbol>
+<symbol id="edge" viewBox="0 0 24 24"><path d="M4 20V4h16M9 20V9h11" /></symbol>
+<symbol id="rand" viewBox="0 0 24 24"><path d="M3 6h4l10 12h4m-3-3 3 3-3 3M3 18h4l3-4m4-5 3-3h4m-3-3 3 3-3 3"/></symbol>
+<symbol id="drag" viewBox="0 0 24 24"><path d="M3 12h18m-3-3 3 3-3 3M6 9l-3 3 3 3m6-12v18m-3-3 3 3 3-3M9 6l3-3 3 3"/></symbol>
+</svg>
+<header>
+<div class="logo"><svg><use href="#brand"/></svg>vac-sim</div>
+<span class="subtitle">로봇청소기 시뮬레이터</span>
+<div class="spacer"></div>
+<span class="private"><svg><use href="#safe"/></svg>기기 내 처리</span>
+<button id="load" aria-label="평면도 JSON 불러오기"><svg><use href="#open"/></svg>불러오기</button>
+<button id="export" aria-label="평면도 JSON 저장"><svg><use href="#save"/></svg>저장</button>
+<input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<main>
+<section class="workspace" aria-label="시뮬레이션">
+<div class="stage">
+<div class="toolbar">
+<h2><svg><use href="#plan"/></svg><span id="title">샘플 아파트</span></h2><span id="area"></span>
+<div class="spacer"></div>
+<button id="edit"><svg><use href="#pen"/></svg><span id="editText">평면도 편집</span></button>
+<div class="segments views">
+<button id="perspective"><svg><use href="#cube"/></svg>3D</button>
+<button id="top" aria-label="2D 위에서 보기">2D</button>
+</div>
+</div>
+<div class="viewport">
+<canvas id="scene" aria-label="로봇 주행 경로와 청소 영역. 드래그로 회전하고 휠로 확대할 수 있습니다."></canvas>
+<div id="status"><i></i><span id="playing">준비 중</span></div>
+<div id="notice" role="status" hidden></div>
+<div class="zoom">
+<button id="plus" aria-label="확대">+</button><button id="minus" aria-label="축소">−</button>
+<button id="fitView" aria-label="기본 시점으로 복원"><svg><use href="#fit"/></svg></button>
+</div>
+</div>
+<div class="legend"><span>청소 완료</span><span>미청소</span><span>진입 금지</span><span>문턱</span><div class="spacer"></div><small id="hint"><svg><use href="#drag"/></svg>드래그로 회전 · 휠로 확대</small></div>
+</div>
+<div class="transport">
+<button id="playButton" aria-label="일시 정지"><svg id="playIcon"><use href="#pause"/></svg></button>
+<button id="restart" aria-label="처음으로"><svg><use href="#reset"/></svg></button>
+<time id="elapsed">00:00</time>
+<input id="timeline" type="range" min="0" max="1000" value="0" aria-label="시뮬레이션 진행 시간">
+<time id="duration">00:00</time>
+<select id="speed" aria-label="재생 속도"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="20" selected>20×</option><option value="50">50×</option><option value="100">100×</option></select>
+</div>
+</section>
+<aside>
+<section id="result" class="card">
+<div class="heading">
+<h2><svg><use href="#chart"/></svg>청소 예측</h2>
+<button id="pinButton"><svg><use href="#pin"/></svg><span id="pinText">A로 고정</span></button>
+</div>
+<div class="summary">
+<div class="gauge">
+<svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="48"/><circle id="arc" cx="55" cy="55" r="48" pathLength="100"/></svg>
+<div><strong id="coverage"></strong><b>%</b><small>예상 청소율</small></div>
+</div>
+<div class="outcome" aria-live="polite"><strong id="verdict"></strong>
+<div><svg><use href="#clock"/></svg>예상 시간 <b id="eta"></b></div></div>
+</div>
+<div class="details">
+<div><b>원인</b><span id="reason"></span></div>
+<div><b>해결</b><span id="remedy"></span></div>
+</div>
+<div id="comparison" hidden></div>
+</section>
+<section class="card" id="settings">
+<div class="heading"><h2><svg><use href="#robot"/></svg>로봇 설정</h2><small>근사값 · 직접 수정 가능</small></div>
+<div class="presets" aria-label="로봇 프리셋">
+<button id="p0"><i></i>원형</button><button id="p1"><i></i>D형</button><button id="p2"><i></i>소형</button>
+</div>
+<div class="fields">
+<label>본체 지름<div><input type="number" id="diameter" min="150" max="600" aria-label="본체 지름 mm">mm</div></label>
+<label>본체 높이<div><input type="number" id="height" min="40" max="250" aria-label="본체 높이 mm">mm</div></label>
+<label>문턱 등반 한계<div><input type="number" id="climb" min="0" max="100" aria-label="문턱 등반 한계 mm">mm</div></label>
+<label>청소 폭<div><input type="number" id="width" min="100" max="600" aria-label="청소 폭 mm">mm</div></label>
+</div>
+<div class="modes"><h3>주행 방식</h3>
+<div class="segments"><button id="m0"><svg><use href="#zig"/></svg>지그재그</button><button id="m1"><svg><use href="#edge"/></svg>벽 따라</button><button id="m2"><svg><use href="#rand"/></svg>무작위</button></div></div>
+</section>
+<section class="card" id="editor" hidden>
+<div class="heading"><h2><svg><use href="#pen"/></svg>평면도 편집</h2><button id="sample">샘플 복원</button></div>
+<div id="palette"></div>
+<div class="selection"><select id="selected" aria-label="편집 대상"></select><button id="rotate">90° 회전</button><button id="remove">삭제</button></div>
+<div class="fields">
+<label>가로<div><input id="w" type="number" min="50" max="12000">mm</div></label>
+<label>세로<div><input id="h" type="number" min="50" max="9000">mm</div></label>
+<label>X 위치<div><input id="x" type="number" min="0" max="11950">mm</div></label>
+<label>Y 위치<div><input id="y" type="number" min="0" max="8950">mm</div></label>
+<label id="mmLabel"><span id="mmText"></span><div><input id="mm" type="number" min="0" max="1000">mm</div></label>
+</div>
+</section>
+</aside>
+</main>
+<footer>추정치이며 실제 제품 성능을 보증하지 않습니다.</footer>
+</body></html>

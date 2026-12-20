@@ -1,0 +1,13 @@
+[build]
+public_url = "/vac-sim/"
+filehash = false
+inject_scripts = false
+locked = true
+
+[serve]
+no_autoreload = true
+
+[[hooks]]
+stage = "post_build"
+command = "python"
+command_arguments = ["tools/embed_wasm.py"]
